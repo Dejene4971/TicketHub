@@ -1,7 +1,7 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 
-from apps.accounts.models import User
+from apps.accounts.models import OrganizerProfile, User
 
 
 @admin.register(User)
@@ -25,3 +25,12 @@ class UserAdmin(BaseUserAdmin):
             },
         ),
     )
+
+
+@admin.register(OrganizerProfile)
+class OrganizerProfileAdmin(admin.ModelAdmin):
+    list_display = ("id", "organization_name", "user", "status", "reviewed_by", "reviewed_at", "created_at")
+    list_filter = ("status",)
+    search_fields = ("organization_name", "user__email", "user__full_name")
+    raw_id_fields = ("user", "reviewed_by")
+    readonly_fields = ("created_at", "updated_at")

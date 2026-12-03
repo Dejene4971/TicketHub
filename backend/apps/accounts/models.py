@@ -98,3 +98,54 @@ class User(AbstractBaseUser, PermissionsMixin):
 
     def __str__(self) -> str:
         return f"{self.email} ({self.role})"
+
+
+class OrganizerProfile(models.Model):
+    """Organizer business profile and admin approval workflow state."""
+
+    class Status(models.TextChoices):
+        PENDING = "PENDING", "Pending"
+        APPROVED = "APPROVED", "Approved"
+        REJECTED = "REJECTED", "Rejected"
+
+    user = models.OneToOneField(
+        User,
+        on_delete=models.CASCADE,
+        related_name="organizer_profile",
+    )
+    organization_name = models.CharField(max_length=255)
+    phone = models.CharField(max_length=30, blank=True, default="")
+    description = models.TextField(blank=True, default="")
+    status = models.CharField(
+        max_length=20,
+        choices=Status.choices,
+        default=Status.PENDING,
+        db_index=True,
+    )
+    reviewed_by = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="reviewed_organizers",
+    )
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    rejection_note = models.TextField(blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "accounts_organizer_profile"
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["status"], name="idx_organizer_status"),
+        ]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(status__in=["PENDING", "APPROVED", "REJECTED"]),
+                name="accounts_organizerprofile_valid_status",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.organization_name} ({self.status})"
