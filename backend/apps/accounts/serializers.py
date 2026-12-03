@@ -5,6 +5,8 @@ from typing import Any
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ObjectDoesNotExist
 from django.core.exceptions import ValidationError as DjangoValidationError
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from apps.accounts.models import OrganizerProfile, User
@@ -49,6 +51,7 @@ class UserSerializer(serializers.ModelSerializer):
         )
         read_only_fields = fields
 
+    @extend_schema_field(OpenApiTypes.STR)
     def get_organizer_status(self, obj: User) -> str | None:
         if obj.role != User.Role.ORGANIZER:
             return None
@@ -57,6 +60,7 @@ class UserSerializer(serializers.ModelSerializer):
         except ObjectDoesNotExist:
             return None
 
+    @extend_schema_field(OrganizerProfileBriefSerializer)
     def get_organizer_profile(self, obj: User) -> dict[str, Any] | None:
         if obj.role != User.Role.ORGANIZER:
             return None

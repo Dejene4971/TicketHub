@@ -4,6 +4,8 @@ from decimal import Decimal
 from typing import Any
 
 from django.conf import settings
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from apps.events.models import Event, TicketType
@@ -92,12 +94,14 @@ class EventListSerializer(serializers.ModelSerializer):
         )
         read_only_fields = fields
 
+    @extend_schema_field(OpenApiTypes.INT)
     def get_total_remaining(self, obj: Event) -> int:
         annotated = getattr(obj, "total_remaining", None)
         if annotated is not None:
             return int(annotated)
         return sum(tt.remaining for tt in obj.ticket_types.all())
 
+    @extend_schema_field(OpenApiTypes.DECIMAL)
     def get_min_price(self, obj: Event) -> str | None:
         if hasattr(obj, "min_price"):
             val = getattr(obj, "min_price")

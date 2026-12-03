@@ -146,6 +146,10 @@ REST_FRAMEWORK = {
         "rest_framework.filters.OrderingFilter",
     ),
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
+    "DEFAULT_THROTTLE_RATES": {
+        "auth_login": env("THROTTLE_AUTH_LOGIN", default="10/minute"),
+        "auth_register": env("THROTTLE_AUTH_REGISTER", default="5/minute"),
+    },
 }
 
 # JWT Configuration
@@ -169,6 +173,27 @@ SPECTACULAR_SETTINGS = {
     "VERSION": "1.0.0",
     "SERVE_INCLUDE_SCHEMA": False,
     "COMPONENT_SPLIT_REQUEST": True,
+    "TAGS": [
+        {"name": "System", "description": "Service health and diagnostics"},
+        {"name": "Authentication", "description": "Registration, JWT login, refresh, and logout"},
+        {"name": "Profile", "description": "Current user profile and password management"},
+        {"name": "Events", "description": "Public and organizer event operations"},
+        {"name": "Ticket Types", "description": "Event ticket tier configuration"},
+        {"name": "Bookings", "description": "Online ticket bookings"},
+        {"name": "Payments", "description": "Simulated online payment flow"},
+        {"name": "Tickets", "description": "Electronic tickets, QR codes, and PDF downloads"},
+        {"name": "Point of Sale", "description": "POS assigned events and cash ticket sales"},
+        {"name": "Scanner", "description": "Ticket validation, check-in, and attendance"},
+        {"name": "Organizer", "description": "Organizer profile"},
+        {"name": "Organizer - Events", "description": "Organizer event listing and statistics"},
+        {"name": "Organizer - Staff", "description": "POS and scanner staff management"},
+        {"name": "Organizer - Finance", "description": "Organizer balance, payout accounts, payouts, and ledger"},
+        {"name": "Dashboard", "description": "Role-specific aggregated dashboards"},
+        {"name": "Admin - Organizers", "description": "Admin organizer review and approval"},
+        {"name": "Admin - Users", "description": "Admin user management"},
+        {"name": "Admin - Events", "description": "Admin platform-wide event view"},
+        {"name": "Admin - Finance", "description": "Admin payouts, ledger, and platform fee settings"},
+    ],
 }
 
 # CORS

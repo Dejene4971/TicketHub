@@ -1,5 +1,8 @@
 """Serializers for bookings and simulated payments."""
 
+from typing import Any
+
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from apps.bookings.models import Booking, BookingItem, Payment
@@ -91,7 +94,8 @@ class BookingDetailSerializer(BookingListSerializer):
         fields = BookingListSerializer.Meta.fields + ("payments", "tickets")
         read_only_fields = fields
 
-    def get_tickets(self, obj: Booking) -> list[dict]:
+    @extend_schema_field(TicketSerializer(many=True))
+    def get_tickets(self, obj: Booking) -> list[dict[str, Any]]:
         tickets = []
         for item in obj.items.all():
             tickets.extend(item.tickets.all())

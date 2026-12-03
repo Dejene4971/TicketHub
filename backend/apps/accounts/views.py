@@ -37,7 +37,9 @@ from apps.accounts.services import (
     reject_organizer,
     set_user_active_status,
 )
+from apps.accounts.throttles import LoginRateThrottle, RegisterRateThrottle
 from apps.common.permissions import IsAdmin, IsApprovedOrganizer
+from apps.common.serializers import ErrorEnvelopeSerializer
 
 
 class AttendeeRegisterView(APIView):
@@ -45,6 +47,7 @@ class AttendeeRegisterView(APIView):
 
     permission_classes = [AllowAny]
     authentication_classes: list[type] = []
+    throttle_classes = [RegisterRateThrottle]
 
     @extend_schema(
         tags=["Authentication"],
@@ -52,7 +55,8 @@ class AttendeeRegisterView(APIView):
         request=AttendeeRegisterSerializer,
         responses={
             201: UserSerializer,
-            400: OpenApiResponse(description="Validation error"),
+            400: ErrorEnvelopeSerializer,
+            429: ErrorEnvelopeSerializer,
         },
     )
     def post(self, request: Request) -> Response:
@@ -67,6 +71,7 @@ class OrganizerRegisterView(APIView):
 
     permission_classes = [AllowAny]
     authentication_classes: list[type] = []
+    throttle_classes = [RegisterRateThrottle]
 
     @extend_schema(
         tags=["Authentication"],
@@ -74,7 +79,8 @@ class OrganizerRegisterView(APIView):
         request=OrganizerRegisterSerializer,
         responses={
             201: UserSerializer,
-            400: OpenApiResponse(description="Validation error"),
+            400: ErrorEnvelopeSerializer,
+            429: ErrorEnvelopeSerializer,
         },
     )
     def post(self, request: Request) -> Response:
@@ -89,6 +95,7 @@ class LoginView(APIView):
 
     permission_classes = [AllowAny]
     authentication_classes: list[type] = []
+    throttle_classes = [LoginRateThrottle]
 
     @extend_schema(
         tags=["Authentication"],
@@ -96,8 +103,9 @@ class LoginView(APIView):
         request=LoginSerializer,
         responses={
             200: LoginResponseSerializer,
-            400: OpenApiResponse(description="Validation error"),
-            401: OpenApiResponse(description="Invalid credentials or inactive account"),
+            400: ErrorEnvelopeSerializer,
+            401: ErrorEnvelopeSerializer,
+            429: ErrorEnvelopeSerializer,
         },
     )
     def post(self, request: Request) -> Response:

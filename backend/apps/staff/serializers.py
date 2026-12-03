@@ -4,6 +4,7 @@ from typing import Any
 
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from apps.accounts.models import User
@@ -35,6 +36,7 @@ class StaffAccountSerializer(serializers.Serializer):
     created_at = serializers.DateTimeField(read_only=True)
     assigned_events = serializers.SerializerMethodField()
 
+    @extend_schema_field(AssignedEventBriefSerializer(many=True))
     def get_assigned_events(self, obj: POSAccount | ScannerAccount) -> list[dict[str, Any]]:
         events = [assignment.event for assignment in obj.assignments.all()]
         return AssignedEventBriefSerializer(events, many=True).data

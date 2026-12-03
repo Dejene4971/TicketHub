@@ -20,9 +20,19 @@ from apps.dashboard.services import (
 
 
 class DashboardResponseSerializer(serializers.Serializer):
-    """Generic schema wrapper for role-specific dashboard payloads."""
+    """Role-specific dashboard payload schema (fields vary by authenticated role)."""
 
     role = serializers.CharField()
+    total_events = serializers.IntegerField(required=False)
+    total_tickets_sold = serializers.IntegerField(required=False)
+    online_sales = serializers.IntegerField(required=False)
+    pos_sales = serializers.IntegerField(required=False)
+    gross_revenue = serializers.DecimalField(max_digits=12, decimal_places=2, required=False)
+    platform_fees = serializers.DecimalField(max_digits=12, decimal_places=2, required=False)
+    net_payable_income = serializers.DecimalField(max_digits=12, decimal_places=2, required=False)
+    pending_payout_requests = serializers.IntegerField(required=False)
+    approved_payouts = serializers.DecimalField(max_digits=12, decimal_places=2, required=False)
+    available_balance = serializers.DecimalField(max_digits=12, decimal_places=2, required=False)
 
 
 class DashboardView(APIView):

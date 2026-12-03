@@ -46,13 +46,36 @@ class TicketValidateRequestSerializer(serializers.Serializer):
     event_id = serializers.IntegerField(min_value=1, required=False, allow_null=True)
 
 
+class TicketScanInfoSerializer(serializers.Serializer):
+    """Non-financial ticket metadata returned on scan validation."""
+
+    id = serializers.IntegerField()
+    ticket_number = serializers.CharField()
+    status = serializers.CharField()
+    ticket_type = serializers.CharField()
+    event_id = serializers.IntegerField()
+    event_name = serializers.CharField()
+    event_venue = serializers.CharField()
+    event_starts_at = serializers.DateTimeField()
+    event_ends_at = serializers.DateTimeField()
+
+
+class CheckInBriefSerializer(serializers.Serializer):
+    """Check-in timestamp and scanner identity."""
+
+    id = serializers.IntegerField()
+    checked_in_at = serializers.DateTimeField()
+    scanner_email = serializers.EmailField()
+    scanner_name = serializers.CharField()
+
+
 class TicketValidateResponseSerializer(serializers.Serializer):
     """Structured response for ticket validation."""
 
     result = serializers.CharField()
     message = serializers.CharField()
-    ticket = serializers.DictField(allow_null=True)
-    check_in = serializers.DictField(allow_null=True, required=False)
+    ticket = TicketScanInfoSerializer(allow_null=True)
+    check_in = CheckInBriefSerializer(allow_null=True, required=False)
 
 
 class ScannerEventSerializer(serializers.ModelSerializer):
@@ -99,9 +122,24 @@ class CheckInRecordSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
+class AttendanceEventSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    title = serializers.CharField()
+    venue = serializers.CharField()
+    starts_at = serializers.DateTimeField()
+    ends_at = serializers.DateTimeField()
+    status = serializers.CharField()
+
+
+class AttendanceSummarySerializer(serializers.Serializer):
+    total_tickets_sold = serializers.IntegerField()
+    checked_in_count = serializers.IntegerField()
+    remaining_to_check_in = serializers.IntegerField()
+
+
 class EventAttendanceResponseSerializer(serializers.Serializer):
     """Attendance summary and check-in list for an event."""
 
-    event = serializers.DictField()
-    summary = serializers.DictField()
+    event = AttendanceEventSerializer()
+    summary = AttendanceSummarySerializer()
     check_ins = CheckInRecordSerializer(many=True)

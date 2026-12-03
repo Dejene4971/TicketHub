@@ -2,6 +2,7 @@
 
 from collections.abc import Callable
 
+from django.core.cache import cache
 import pytest
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import RefreshToken
@@ -9,6 +10,12 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from apps.accounts.models import OrganizerProfile, User
 
 TEST_PASSWORD = "StrongTestPassword!123"
+
+
+@pytest.fixture(autouse=True)
+def clear_django_cache() -> None:
+    """Reset cache (including DRF throttle buckets) before every test."""
+    cache.clear()
 
 
 @pytest.fixture
