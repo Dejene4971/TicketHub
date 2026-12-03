@@ -125,7 +125,7 @@ def approve_organizer(*, profile_id: int, admin_user: User) -> OrganizerProfile:
     """Approve an organizer profile under a row lock."""
     profile = (
         OrganizerProfile.objects.select_for_update()
-        .select_related("user", "reviewed_by")
+        .select_related("user")
         .filter(pk=profile_id)
         .first()
     )
@@ -163,7 +163,7 @@ def reject_organizer(
     """Reject an organizer profile with an optional note under a row lock."""
     profile = (
         OrganizerProfile.objects.select_for_update()
-        .select_related("user", "reviewed_by")
+        .select_related("user")
         .filter(pk=profile_id)
         .first()
     )

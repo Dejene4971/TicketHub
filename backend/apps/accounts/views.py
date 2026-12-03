@@ -97,6 +97,11 @@ class LoginView(APIView):
     authentication_classes: list[type] = []
     throttle_classes = [LoginRateThrottle]
 
+    def get_authenticate_header(self, request: Request) -> str:
+        # Ensures DRF keeps 401 status (instead of coercing to 403) when
+        # AuthenticationFailed is raised with authentication_classes = [].
+        return 'Bearer realm="api"'
+
     @extend_schema(
         tags=["Authentication"],
         summary="Authenticate user and obtain JWT tokens",

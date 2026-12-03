@@ -244,7 +244,7 @@ def approve_payout_request(
     organizer = OrganizerProfile.objects.select_for_update().get(pk=org_id)
     payout_request = (
         PayoutRequest.objects.select_for_update()
-        .select_related("organizer", "payout_account", "reviewed_by")
+        .select_related("organizer", "payout_account")
         .get(pk=payout_request_id)
     )
 
@@ -299,7 +299,7 @@ def reject_payout_request(
     OrganizerProfile.objects.select_for_update().get(pk=org_id)
     payout_request = (
         PayoutRequest.objects.select_for_update()
-        .select_related("organizer", "payout_account", "reviewed_by")
+        .select_related("organizer", "payout_account")
         .get(pk=payout_request_id)
     )
 

@@ -24,6 +24,7 @@ def _make_event_and_ticket_type(
     title: str = "Expo Live",
     total_quantity: int = 20,
     price: Decimal = Decimal("150.00"),
+    max_per_purchase: int | None = None,
 ) -> tuple[Event, TicketType]:
     now = timezone.now()
     event = Event.objects.create(
@@ -43,7 +44,7 @@ def _make_event_and_ticket_type(
         total_quantity=total_quantity,
         sale_start=now - timedelta(hours=2),
         sale_end=now + timedelta(days=4),
-        max_per_purchase=10,
+        max_per_purchase=max_per_purchase if max_per_purchase is not None else min(10, total_quantity),
     )
     return event, tt
 
