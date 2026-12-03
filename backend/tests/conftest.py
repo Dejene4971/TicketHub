@@ -50,6 +50,16 @@ def attendee_user(db: None) -> User:
 
 
 @pytest.fixture
+def second_attendee_user(db: None) -> User:
+    return User.objects.create_user(
+        email="attendee.second@tickethub.test",
+        password=TEST_PASSWORD,
+        full_name="Second Attendee",
+        role=User.Role.ATTENDEE,
+    )
+
+
+@pytest.fixture
 def approved_organizer(db: None) -> User:
     user = User.objects.create_user(
         email="organizer.approved@tickethub.test",
