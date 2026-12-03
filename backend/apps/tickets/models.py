@@ -1,5 +1,6 @@
 """Electronic Ticket model for TicketHub."""
 
+from django.conf import settings
 from django.db import models
 from django.db.models import Q
 
@@ -53,3 +54,38 @@ class Ticket(models.Model):
 
     def __str__(self) -> str:
         return f"{self.ticket_number} ({self.status})"
+
+
+class CheckIn(models.Model):
+    """
+    Entrance attendance record.
+
+    OneToOneField on Ticket enforces at most one check-in per ticket at the DB level.
+    """
+
+    ticket = models.OneToOneField(
+        Ticket,
+        on_delete=models.PROTECT,
+        related_name="check_in",
+    )
+    scanner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="check_ins",
+    )
+    event = models.ForeignKey(
+        "events.Event",
+        on_delete=models.PROTECT,
+        related_name="check_ins",
+    )
+    checked_in_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "tickets_check_in"
+        ordering = ["-checked_in_at"]
+        indexes = [
+            models.Index(fields=["event", "checked_in_at"], name="idx_checkin_event_time"),
+        ]
+
+    def __str__(self) -> str:
+        return f"CheckIn {self.ticket.ticket_number} at {self.checked_in_at}"

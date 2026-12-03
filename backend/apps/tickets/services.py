@@ -5,7 +5,8 @@ import secrets
 from typing import Any
 
 import qrcode
-from django.db.models import QuerySet
+from django.db import IntegrityError, transaction
+from django.db.models import Count, Q, QuerySet
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.units import mm
 from reportlab.lib.utils import ImageReader
@@ -13,7 +14,10 @@ from reportlab.pdfgen import canvas
 
 from apps.accounts.models import User
 from apps.bookings.models import Booking, BookingItem
-from apps.tickets.models import Ticket
+from apps.common.exceptions import NotFoundDomainError, PermissionDeniedDomainError
+from apps.events.models import Event
+from apps.staff.models import ScannerAccount, ScannerAssignment
+from apps.tickets.models import CheckIn, Ticket
 
 
 def _generate_ticket_number() -> str:
@@ -161,3 +165,253 @@ def generate_ticket_pdf_bytes(ticket: Ticket) -> bytes:
     pdf.showPage()
     pdf.save()
     return buffer.getvalue()
+
+
+def _serialize_ticket_scan_info(ticket: Ticket) -> dict[str, Any]:
+    """Return non-financial ticket/event metadata for scanner responses."""
+    return {
+        "id": ticket.id,
+        "ticket_number": ticket.ticket_number,
+        "status": ticket.status,
+        "ticket_type": ticket.booking_item.ticket_type.name,
+        "event_id": ticket.event_id,
+        "event_name": ticket.event.title,
+        "event_venue": ticket.event.venue,
+        "event_starts_at": ticket.event.starts_at,
+        "event_ends_at": ticket.event.ends_at,
+    }
+
+
+def _serialize_checkin_info(check_in: CheckIn | None) -> dict[str, Any] | None:
+    if check_in is None:
+        return None
+    return {
+        "id": check_in.id,
+        "checked_in_at": check_in.checked_in_at,
+        "scanner_email": check_in.scanner.email,
+        "scanner_name": check_in.scanner.full_name,
+    }
+
+
+def get_active_scanner_account(user: User) -> ScannerAccount:
+    """Return the active ScannerAccount for the user or raise 403."""
+    scanner_account = (
+        ScannerAccount.objects.select_related("organizer")
+        .filter(user=user)
+        .first()
+    )
+    if scanner_account is None or not scanner_account.is_active:
+        raise PermissionDeniedDomainError(
+            "Scanner account is inactive or unconfigured.",
+            code="SCANNER_ACCOUNT_INACTIVE",
+        )
+    return scanner_account
+
+
+@transaction.atomic
+def validate_and_checkin_ticket(
+    *,
+    scanner_user: User,
+    ticket_identifier: str,
+    event_id: int | None = None,
+) -> tuple[int, str, str, dict[str, Any] | None, dict[str, Any] | None]:
+    """
+    Atomically validate a ticket by qr_token or ticket_number and record check-in.
+
+    Concurrency safety:
+    - Locks the Ticket row via select_for_update().
+    - Enforces at most one CheckIn per ticket at the DB level via OneToOneField
+      (handling IntegrityError defensively).
+    Returns (http_status, result_code, message, ticket_payload, check_in_payload).
+    """
+    identifier = ticket_identifier.strip()
+    scanner_account = (
+        ScannerAccount.objects.filter(user=scanner_user).first()
+    )
+    if scanner_account is None or not scanner_account.is_active:
+        return (
+            403,
+            "NOT_ASSIGNED",
+            "Scanner account is inactive or unconfigured.",
+            None,
+            None,
+        )
+
+    if event_id is not None:
+        if not ScannerAssignment.objects.filter(
+            scanner_account=scanner_account, event_id=event_id
+        ).exists():
+            return (
+                403,
+                "NOT_ASSIGNED",
+                "Scanner is not assigned to the selected event.",
+                None,
+                None,
+            )
+
+    ticket = (
+        Ticket.objects.select_for_update()
+        .select_related(
+            "event",
+            "booking_item",
+            "booking_item__ticket_type",
+            "booking_item__booking",
+        )
+        .filter(Q(qr_token=identifier) | Q(ticket_number=identifier))
+        .first()
+    )
+    if ticket is None:
+        return (404, "NOT_FOUND", "Ticket not found.", None, None)
+
+    if not ScannerAssignment.objects.filter(
+        scanner_account=scanner_account, event_id=ticket.event_id
+    ).exists():
+        return (
+            403,
+            "NOT_ASSIGNED",
+            "Scanner is not assigned to this ticket's event.",
+            None,
+            None,
+        )
+
+    ticket_info = _serialize_ticket_scan_info(ticket)
+
+    if event_id is not None and ticket.event_id != event_id:
+        return (
+            409,
+            "WRONG_EVENT",
+            "Ticket belongs to a different event.",
+            ticket_info,
+            None,
+        )
+
+    if ticket.event.status == Event.Status.CANCELLED:
+        return (
+            409,
+            "EVENT_CANCELLED",
+            "This event has been cancelled.",
+            ticket_info,
+            None,
+        )
+
+    if ticket.status == Ticket.Status.CANCELLED:
+        return (
+            409,
+            "TICKET_CANCELLED",
+            "This ticket has been cancelled.",
+            ticket_info,
+            None,
+        )
+
+    if ticket.booking_item.booking.status != Booking.Status.CONFIRMED:
+        return (
+            409,
+            "TICKET_NOT_CONFIRMED",
+            "This ticket's booking is not confirmed.",
+            ticket_info,
+            None,
+        )
+
+    if ticket.status == Ticket.Status.USED:
+        existing = CheckIn.objects.select_related("scanner").filter(ticket=ticket).first()
+        return (
+            409,
+            "ALREADY_USED",
+            "Ticket has already been checked in.",
+            ticket_info,
+            _serialize_checkin_info(existing),
+        )
+
+    try:
+        with transaction.atomic():
+            check_in = CheckIn.objects.create(
+                ticket=ticket,
+                scanner=scanner_user,
+                event=ticket.event,
+            )
+    except IntegrityError:
+        existing = CheckIn.objects.select_related("scanner").filter(ticket=ticket).first()
+        return (
+            409,
+            "ALREADY_USED",
+            "Ticket has already been checked in.",
+            ticket_info,
+            _serialize_checkin_info(existing),
+        )
+
+    ticket.status = Ticket.Status.USED
+    ticket.save(update_fields=["status"])
+    ticket_info["status"] = Ticket.Status.USED
+    return (
+        200,
+        "VALID",
+        "Ticket is valid. Check-in recorded.",
+        ticket_info,
+        _serialize_checkin_info(check_in),
+    )
+
+
+def get_scanner_assigned_events_queryset(user: User) -> QuerySet[Event]:
+    """Return events assigned to this active scanner account (without financial fields)."""
+    scanner_account = get_active_scanner_account(user)
+    return (
+        Event.objects.filter(scanner_assignments__scanner_account=scanner_account)
+        .annotate(
+            total_tickets_sold=Count(
+                "tickets",
+                filter=Q(tickets__booking_item__booking__status=Booking.Status.CONFIRMED),
+                distinct=True,
+            ),
+            checked_in_count=Count("check_ins", distinct=True),
+        )
+        .order_by("starts_at")
+    )
+
+
+def get_event_attendance_data(
+    *,
+    event_id: int,
+    user: User,
+) -> tuple[Event, dict[str, int], QuerySet[CheckIn]]:
+    """
+    Retrieve attendance summary and check-in records for an authorized scanner,
+    owning organizer, or admin.
+    """
+    if user.role == User.Role.ADMIN:
+        event = Event.objects.filter(pk=event_id).first()
+    elif user.role == User.Role.ORGANIZER:
+        event = Event.objects.filter(
+            pk=event_id, organizer=user.organizer_profile
+        ).first()
+    elif user.role == User.Role.SCANNER:
+        scanner_account = get_active_scanner_account(user)
+        event = Event.objects.filter(
+            pk=event_id,
+            scanner_assignments__scanner_account=scanner_account,
+        ).first()
+    else:
+        event = None
+
+    if event is None:
+        raise NotFoundDomainError("Event not found.")
+
+    total_sold = Ticket.objects.filter(
+        event=event,
+        booking_item__booking__status=Booking.Status.CONFIRMED,
+    ).count()
+    checked_in_count = CheckIn.objects.filter(event=event).count()
+    summary = {
+        "total_tickets_sold": total_sold,
+        "checked_in_count": checked_in_count,
+        "remaining_to_check_in": max(0, total_sold - checked_in_count),
+    }
+    check_ins = (
+        CheckIn.objects.select_related(
+            "ticket",
+            "ticket__booking_item__ticket_type",
+            "scanner",
+        )
+        .filter(event=event)
+        .order_by("-checked_in_at")
+    )
+    return event, summary, check_ins
