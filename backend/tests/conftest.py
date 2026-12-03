@@ -66,6 +66,22 @@ def approved_organizer(db: None) -> User:
 
 
 @pytest.fixture
+def second_approved_organizer(db: None) -> User:
+    user = User.objects.create_user(
+        email="organizer.second@tickethub.test",
+        password=TEST_PASSWORD,
+        full_name="Second Approved Organizer",
+        role=User.Role.ORGANIZER,
+    )
+    OrganizerProfile.objects.create(
+        user=user,
+        organization_name="Second Events Co.",
+        status=OrganizerProfile.Status.APPROVED,
+    )
+    return user
+
+
+@pytest.fixture
 def pending_organizer(db: None) -> User:
     user = User.objects.create_user(
         email="organizer.pending@tickethub.test",
