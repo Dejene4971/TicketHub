@@ -158,6 +158,11 @@ describe("Event browsing, ticket selection, and simulated payment", () => {
 
     const eventHeading = await screen.findByText("Addis Tech Summit 2026");
     expect(eventHeading).toBeInTheDocument();
+    expect(screen.getByText("1 event found")).toBeInTheDocument();
+    expect(screen.getByText("Available")).toBeInTheDocument();
+    expect(screen.getByText("From ETB 500.00")).toBeInTheDocument();
+    expect(screen.getByLabelText(/Sort events/i)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Reset$/i })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("link", { name: /View tickets/i }));
     await screen.findByText("General Admission");
