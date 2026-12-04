@@ -10,7 +10,7 @@ import { Pagination } from "../../components/ui/Pagination";
 import { Spinner } from "../../components/ui/Spinner";
 import { useAuth } from "../../contexts/AuthContext";
 import { apiRequest, extractFieldErrors } from "../../lib/apiClient";
-import { formatDateShort, formatMoney } from "../../lib/format";
+import { formatDateShort, formatMoney, toCents } from "../../lib/format";
 import type {
   BalanceSummary,
   FinancialTransaction,
@@ -170,7 +170,7 @@ export function OrganizerPayoutsPage() {
   };
 
   const activeAccounts = accounts.filter((a) => a.is_active);
-  const availableNum = balance ? Number(balance.available_balance) : 0;
+  const availableCents = balance ? (toCents(balance.available_balance) ?? 0n) : 0n;
 
   const openRequestPayout = () => {
     setPayoutFormError("");
@@ -182,21 +182,24 @@ export function OrganizerPayoutsPage() {
   const handleRequestPayout = async (e: FormEvent) => {
     e.preventDefault();
     setPayoutFormError("");
-    const parsedAmount = Number(requestAmount);
+    const requestedCents = toCents(requestAmount);
     if (!selectedAccountId) {
       setPayoutFormError("Select a payout account first.");
       return;
     }
-    if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
+    if (requestedCents === null || requestedCents <= 0n) {
       setPayoutFormError("Enter a payout amount greater than ETB 0.00.");
       return;
     }
-    if (balance && parsedAmount > availableNum) {
+    if (balance && requestedCents > availableCents) {
       setPayoutFormError(
         `Amount exceeds your available balance (${formatMoney(balance.available_balance)}).`,
       );
       return;
     }
+
+    const whole = requestedCents / 100n;
+    const frac = (requestedCents % 100n).toString().padStart(2, "0");
 
     setSubmittingPayout(true);
     try {
@@ -204,7 +207,7 @@ export function OrganizerPayoutsPage() {
         method: "POST",
         body: {
           payout_account_id: Number(selectedAccountId),
-          amount: parsedAmount.toFixed(2),
+          amount: `${whole}.${frac}`,
         },
       });
       setPayoutModalOpen(false);
@@ -233,7 +236,7 @@ export function OrganizerPayoutsPage() {
           <Button
             icon="payments"
             onClick={openRequestPayout}
-            disabled={activeAccounts.length === 0 || availableNum <= 0}
+            disabled={activeAccounts.length === 0 || availableCents <= 0n}
           >
             Request Payout
           </Button>

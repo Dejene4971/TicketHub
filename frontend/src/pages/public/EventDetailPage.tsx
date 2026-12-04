@@ -7,7 +7,7 @@ import { Button } from "../../components/ui/Button";
 import { Spinner } from "../../components/ui/Spinner";
 import { useAuth } from "../../contexts/AuthContext";
 import { apiRequest, extractFieldErrors } from "../../lib/apiClient";
-import { formatDateTime, formatMoney, resolveMediaUrl } from "../../lib/format";
+import { formatCents, formatDateTime, formatMoney, resolveMediaUrl, toCents } from "../../lib/format";
 import type { BookingDetail, EventDetail, TicketType } from "../../types/api";
 
 export function EventDetailPage() {
@@ -61,10 +61,11 @@ export function EventDetailPage() {
     .filter((tt) => (quantities[tt.id] ?? 0) > 0)
     .map((tt) => ({ ticket_type_id: tt.id, quantity: quantities[tt.id] ?? 0 }));
 
-  const estimatedTotal = ticketTypes.reduce((sum, tt) => {
-    const q = quantities[tt.id] ?? 0;
-    return sum + Number(tt.price) * q;
-  }, 0);
+  const estimatedCents = ticketTypes.reduce<bigint>((sum, tt) => {
+    const q = BigInt(quantities[tt.id] ?? 0);
+    const unitCents = toCents(tt.price) ?? 0n;
+    return sum + unitCents * q;
+  }, 0n);
 
   const handleBookNow = async () => {
     if (!event) return;
@@ -230,7 +231,7 @@ export function EventDetailPage() {
           <div>
             <p className="font-label text-label-sm text-on-surface-variant">Estimated selection</p>
             <p className="font-headline text-headline-lg text-on-surface tabular-nums">
-              {formatMoney(estimatedTotal)}
+              {formatCents(estimatedCents)}
             </p>
           </div>
           {user && user.role !== "ATTENDEE" ? (

@@ -126,6 +126,7 @@ describe("POS cash ticket sales & Scanner validation workflows", () => {
       ],
     };
 
+    let capturedPosPayload: Record<string, unknown> | null = null;
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
       const url =
         typeof input === "string"
@@ -136,6 +137,7 @@ describe("POS cash ticket sales & Scanner validation workflows", () => {
       if (url.endsWith("/auth/me/")) return makeJsonResponse(POS_USER);
       if (url.endsWith("/pos/events/")) return makeJsonResponse(posEvents);
       if (url.endsWith("/pos/sales/") && init?.method === "POST") {
+        capturedPosPayload = JSON.parse(String(init.body ?? "{}")) as Record<string, unknown>;
         return makeJsonResponse(completedSale, 201);
       }
       if (url.includes("/tickets/950/qr/")) {
@@ -157,11 +159,17 @@ describe("POS cash ticket sales & Scanner validation workflows", () => {
     await screen.findByText("VIP Pass");
     await user.click(screen.getByRole("button", { name: /Increase VIP Pass quantity/i }));
     await user.click(screen.getByRole("button", { name: /Record Cash Sale/i }));
+    await user.click(await screen.findByRole("button", { name: /Confirm & Issue Tickets/i }));
 
     expect(
       await screen.findByText(/Cash sale POS-2026-0088 confirmed/i),
     ).toBeInTheDocument();
     expect(screen.getByText("TKT-POS-950")).toBeInTheDocument();
+    expect(capturedPosPayload).toEqual({
+      event_id: 5,
+      items: [{ ticket_type_id: 501, quantity: 1 }],
+    });
+    expect(capturedPosPayload).not.toHaveProperty("total_amount");
   });
 
   it("displays VALID check-in confirmation and ALREADY_USED rejection details", async () => {
@@ -296,5 +304,45 @@ describe("POS cash ticket sales & Scanner validation workflows", () => {
     });
     expect(screen.getAllByText(/ALREADY_USED/i).length).toBeGreaterThan(0);
     expect(screen.getByText(/gate@example.com/i)).toBeInTheDocument();
+  });
+
+  it("renders a separate network error alert without faking a scan validation result", async () => {
+    setStoredTokens("scanner-access", "scanner-refresh");
+    const user = userEvent.setup();
+
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url =
+        typeof input === "string"
+          ? input
+          : input instanceof URL
+            ? input.toString()
+            : input.url;
+      if (url.endsWith("/auth/me/")) return makeJsonResponse(SCANNER_USER);
+      if (url.endsWith("/scanner/events/")) {
+        return makeJsonResponse({ count: 0, next: null, previous: null, results: [] });
+      }
+      if (url.endsWith("/tickets/validate/")) {
+        throw new TypeError("Failed to fetch");
+      }
+      return makeJsonResponse({}, 404);
+    });
+
+    render(
+      <MemoryRouter initialEntries={["/scanner/validate"]}>
+        <AuthProvider>
+          <Routes>
+            <Route path="/scanner/validate" element={<ScannerValidatePage />} />
+          </Routes>
+        </AuthProvider>
+      </MemoryRouter>,
+    );
+
+    const input = await screen.findByPlaceholderText(/Paste QR token or enter TKT/i);
+    await user.type(input, "TKT-OFFLINE-1");
+    await user.click(screen.getByRole("button", { name: /Validate & Check In/i }));
+
+    expect(
+      await screen.findByText(/Request could not be verified: Failed to fetch/i),
+    ).toBeInTheDocument();
   });
 });

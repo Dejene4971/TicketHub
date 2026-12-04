@@ -1,4 +1,4 @@
-FROM node:20-alpine AS build
+FROM node:20-alpine AS test
 
 WORKDIR /app
 
@@ -9,6 +9,8 @@ COPY package*.json ./
 RUN npm install
 
 COPY . .
+
+FROM test AS build
 RUN npm run build
 
 FROM nginx:1.27-alpine

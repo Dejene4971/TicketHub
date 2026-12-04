@@ -1,6 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { ErrorBoundary } from "./components/ui/ErrorBoundary";
 import { Spinner } from "./components/ui/Spinner";
-import { AuthProvider, getHomePathForRole, useAuth } from "./contexts/AuthContext";
+import { AuthProvider, useAuth } from "./contexts/AuthContext";
 import { AdminDashboardPage } from "./pages/admin/AdminDashboardPage";
 import { AdminEventsPage } from "./pages/admin/AdminEventsPage";
 import { AdminOrganizersPage } from "./pages/admin/AdminOrganizersPage";
@@ -29,6 +30,7 @@ import { EventsListPage } from "./pages/public/EventsListPage";
 import { ScannerAttendancePage } from "./pages/scanner/ScannerAttendancePage";
 import { ScannerDashboardPage } from "./pages/scanner/ScannerDashboardPage";
 import { ScannerValidatePage } from "./pages/scanner/ScannerValidatePage";
+import { ForbiddenPage, NotFoundPage } from "./pages/shared/StatusPages";
 import type { UserRole } from "./types/api";
 import type { ReactNode } from "react";
 
@@ -66,7 +68,7 @@ function RoleRoute({
     return <Navigate to="/login" replace />;
   }
   if (!allowedRoles.includes(user.role)) {
-    return <Navigate to={getHomePathForRole(user.role)} replace />;
+    return <ForbiddenPage />;
   }
   return <>{children}</>;
 }
@@ -81,6 +83,7 @@ export function AppRoutes() {
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
       <Route path="/register-organizer" element={<RegisterOrganizerPage />} />
+      <Route path="/forbidden" element={<ForbiddenPage />} />
 
       {/* Shared Authenticated Profile */}
       <Route
@@ -286,17 +289,19 @@ export function AppRoutes() {
         }
       />
 
-      <Route path="*" element={<Navigate to="/events" replace />} />
+      <Route path="*" element={<NotFoundPage />} />
     </Routes>
   );
 }
 
 export default function App() {
   return (
-    <BrowserRouter>
-      <AuthProvider>
-        <AppRoutes />
-      </AuthProvider>
-    </BrowserRouter>
+    <ErrorBoundary>
+      <BrowserRouter>
+        <AuthProvider>
+          <AppRoutes />
+        </AuthProvider>
+      </BrowserRouter>
+    </ErrorBoundary>
   );
 }

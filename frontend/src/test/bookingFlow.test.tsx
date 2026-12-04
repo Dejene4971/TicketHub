@@ -105,7 +105,8 @@ describe("Event browsing, ticket selection, and simulated payment", () => {
       tickets: [],
     };
 
-    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+    let capturedBookingPayload: Record<string, unknown> | null = null;
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
       const url =
         typeof input === "string"
           ? input
@@ -131,6 +132,10 @@ describe("Event browsing, ticket selection, and simulated payment", () => {
         return makeJsonResponse(page);
       }
       if (url.endsWith("/bookings/")) {
+        capturedBookingPayload = JSON.parse(String(init?.body ?? "{}")) as Record<
+          string,
+          unknown
+        >;
         return makeJsonResponse(createdBooking, 201);
       }
       if (url.endsWith("/bookings/55/")) {
@@ -166,6 +171,12 @@ describe("Event browsing, ticket selection, and simulated payment", () => {
     await waitFor(() => {
       expect(screen.getAllByText(/BK-2026-0055/i).length).toBeGreaterThan(0);
     });
+    expect(capturedBookingPayload).toEqual({
+      event_id: 1,
+      items: [{ ticket_type_id: 101, quantity: 2 }],
+    });
+    expect(capturedBookingPayload).not.toHaveProperty("total_amount");
+    expect(capturedBookingPayload).not.toHaveProperty("price");
   });
 
   it("simulates online payment success and renders generated QR ticket", async () => {

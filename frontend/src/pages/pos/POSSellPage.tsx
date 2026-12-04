@@ -4,10 +4,11 @@ import { TicketCard } from "../../components/tickets/TicketCard";
 import { Alert } from "../../components/ui/Alert";
 import { Badge, statusToBadge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
+import { ConfirmDialog } from "../../components/ui/ConfirmDialog";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { Spinner } from "../../components/ui/Spinner";
 import { apiRequest, extractFieldErrors } from "../../lib/apiClient";
-import { formatDateTime, formatMoney } from "../../lib/format";
+import { formatCents, formatDateTime, formatMoney, toCents } from "../../lib/format";
 import type { BookingDetail, PaginatedResponse, POSEvent } from "../../types/api";
 
 export function POSSellPage() {
@@ -16,6 +17,7 @@ export function POSSellPage() {
   const [quantities, setQuantities] = useState<Record<number, number>>({});
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const [error, setError] = useState("");
   const [receipt, setReceipt] = useState<BookingDetail | null>(null);
 
@@ -54,17 +56,23 @@ export function POSSellPage() {
     .map((tt) => ({ ticketType: tt, quantity: quantities[tt.id] ?? 0 }))
     .filter((row) => row.quantity > 0);
 
-  const estimatedTotal = selectedItems.reduce(
-    (sum, row) => sum + Number(row.ticketType.price) * row.quantity,
-    0,
-  );
+  const estimatedCents = selectedItems.reduce<bigint>((sum, row) => {
+    const unitCents = toCents(row.ticketType.price) ?? 0n;
+    return sum + unitCents * BigInt(row.quantity);
+  }, 0n);
 
-  const handleCompleteCashSale = async (e: FormEvent) => {
+  const handleOpenConfirm = (e: FormEvent) => {
     e.preventDefault();
     if (!selectedEvent || selectedItems.length === 0) {
       setError("Select at least one ticket before recording a cash sale.");
       return;
     }
+    setError("");
+    setConfirmOpen(true);
+  };
+
+  const handleCompleteCashSale = async () => {
+    if (!selectedEvent || selectedItems.length === 0) return;
 
     setSubmitting(true);
     setError("");
@@ -80,10 +88,12 @@ export function POSSellPage() {
           })),
         },
       });
+      setConfirmOpen(false);
       setReceipt(sale);
       setQuantities({});
       await loadAssignedEvents();
     } catch (err) {
+      setConfirmOpen(false);
       setError(extractFieldErrors(err));
     } finally {
       setSubmitting(false);
@@ -97,7 +107,7 @@ export function POSSellPage() {
           Point of Sale — Cash Checkout
         </h1>
         <p className="font-body text-body-md text-on-surface-variant mt-xs">
-          Issue instant confirmed cash tickets for assigned published events.
+          Payment method is fixed to Cash. Issue instant confirmed tickets for assigned published events.
         </p>
       </div>
 
@@ -113,9 +123,8 @@ export function POSSellPage() {
         />
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-lg items-start">
-          {/* Left: Event selector & Ticket tiers */}
           <form
-            onSubmit={handleCompleteCashSale}
+            onSubmit={handleOpenConfirm}
             className="lg:col-span-2 bg-surface border border-outline rounded p-lg flex flex-col gap-lg"
           >
             <label className="flex flex-col gap-xs">
@@ -206,10 +215,10 @@ export function POSSellPage() {
                 <div className="border-t border-outline pt-md flex flex-col sm:flex-row sm:items-center justify-between gap-md">
                   <div>
                     <p className="font-label text-label-md text-on-surface-variant">
-                      Cash Due (Estimated — server confirms total)
+                      Estimated Cash Due (server confirms total)
                     </p>
                     <p className="font-mono text-headline-md font-semibold text-on-surface tabular-nums">
-                      {formatMoney(estimatedTotal)}
+                      {formatCents(estimatedCents)}
                     </p>
                   </div>
                   <Button
@@ -225,9 +234,19 @@ export function POSSellPage() {
             ) : null}
           </form>
 
-          {/* Right: Last Completed Receipt */}
           <aside className="bg-surface border border-outline rounded p-lg flex flex-col gap-md">
-            <h2 className="font-title text-title-lg text-on-surface">Sale Receipt</h2>
+            <div className="flex items-center justify-between gap-sm">
+              <h2 className="font-title text-title-lg text-on-surface">Sale Receipt</h2>
+              {receipt ? (
+                <Button
+                  variant="ghost"
+                  icon="refresh"
+                  onClick={() => setReceipt(null)}
+                >
+                  Sell Another
+                </Button>
+              ) : null}
+            </div>
             {!receipt ? (
               <p className="font-body text-body-md text-on-surface-variant">
                 Complete a cash sale to view the booking reference and printable QR tickets.
@@ -248,6 +267,18 @@ export function POSSellPage() {
           </aside>
         </div>
       )}
+
+      <ConfirmDialog
+        open={confirmOpen}
+        title="Confirm Cash Sale"
+        description={`Collect ${formatCents(
+          estimatedCents,
+        )} (estimated) in cash for ${selectedEvent?.title ?? "this event"}? The server will calculate the final total and immediately issue valid QR tickets.`}
+        confirmLabel="Confirm & Issue Tickets"
+        loading={submitting}
+        onCancel={() => setConfirmOpen(false)}
+        onConfirm={() => void handleCompleteCashSale()}
+      />
     </AppShell>
   );
 }

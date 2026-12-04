@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { AppShell } from "../../components/layout/AppShell";
 import { Alert } from "../../components/ui/Alert";
 import { Badge, statusToBadge } from "../../components/ui/Badge";
@@ -21,7 +21,9 @@ export function ScannerValidatePage() {
   const [loadingEvents, setLoadingEvents] = useState(true);
   const [validating, setValidating] = useState(false);
   const [loadError, setLoadError] = useState("");
+  const [networkError, setNetworkError] = useState("");
   const [scanResult, setScanResult] = useState<TicketValidateResponse | null>(null);
+  const identifierInputRef = useRef<HTMLInputElement | null>(null);
 
   const loadAssignedEvents = useCallback(async () => {
     setLoadingEvents(true);
@@ -44,16 +46,19 @@ export function ScannerValidatePage() {
     e.preventDefault();
     const trimmed = identifier.trim();
     if (!trimmed) {
+      setNetworkError("");
       setScanResult({
         result: "VALIDATION_ERROR",
         message: "Enter or scan a ticket number or QR token.",
         ticket: null,
         check_in: null,
       });
+      identifierInputRef.current?.focus();
       return;
     }
 
     setValidating(true);
+    setNetworkError("");
     setScanResult(null);
     try {
       const body: Record<string, unknown> = { ticket_identifier: trimmed };
@@ -68,7 +73,7 @@ export function ScannerValidatePage() {
       setIdentifier("");
       await loadAssignedEvents();
     } catch (err) {
-      if (err instanceof ApiClientError) {
+      if (err instanceof ApiClientError && err.status >= 400 && err.status < 500) {
         const ticketDetail = (err.details.ticket as TicketScanInfo | undefined) ?? null;
         const checkInDetail = (err.details.check_in as CheckInBrief | undefined) ?? null;
         setScanResult({
@@ -77,16 +82,16 @@ export function ScannerValidatePage() {
           ticket: ticketDetail,
           check_in: checkInDetail,
         });
+        setIdentifier("");
       } else {
-        setScanResult({
-          result: "ERROR",
-          message: extractFieldErrors(err),
-          ticket: null,
-          check_in: null,
-        });
+        // Keep network / 5xx failures cleanly separated from authoritative ticket outcomes
+        setNetworkError(extractFieldErrors(err));
       }
     } finally {
       setValidating(false);
+      setTimeout(() => {
+        identifierInputRef.current?.focus();
+      }, 0);
     }
   };
 
@@ -105,6 +110,12 @@ export function ScannerValidatePage() {
       </div>
 
       {loadError ? <Alert message={loadError} /> : null}
+      {networkError ? (
+        <Alert
+          message={`Request could not be verified: ${networkError}`}
+          onDismiss={() => setNetworkError("")}
+        />
+      ) : null}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-lg items-start">
         <section className="lg:col-span-2 bg-surface border border-outline rounded p-xl flex flex-col gap-lg">
@@ -136,6 +147,7 @@ export function ScannerValidatePage() {
                   QR Token or Ticket Number
                 </span>
                 <input
+                  ref={identifierInputRef}
                   type="text"
                   required
                   autoFocus

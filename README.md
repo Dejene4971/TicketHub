@@ -377,6 +377,34 @@ Seeded by `python manage.py seed_demo_data` (password for **all** demo accounts:
 
 ---
 
+## Frontend Architecture & Requirement Audit
+
+### Data Flow, Authority & Security Decisions
+- **HTTP Client & Single-Flight Refresh (`frontend/src/lib/apiClient.ts`):** All calls attach `Authorization: Bearer <access>` via `apiRequest<T>` (and `apiFetchBlob` for authenticated QR PNG / PDF binary downloads). A `401 Unauthorized` triggers a single shared `POST /api/auth/token/refresh/` request (`refreshPromise`) so concurrent calls do not trigger duplicate token rotations; failed refreshes clear stored tokens cleanly.
+- **Error Envelope Normalization (`ApiClientError`, `extractFieldErrors`):** Server responses shaped as `{"error": {"code", "message", "details"}}` are parsed into typed `ApiClientError` instances and surfaced consistently across forms, modals, and `ErrorBoundary` / `ForbiddenPage` (403) / `NotFoundPage` (404).
+- **Server-Side Authority:** Pre-checkout UI summaries (`EventDetailPage`, `POSSellPage`) compute **integer-cent (`bigint`) estimates** via `toCents`/`formatCents` (`frontend/src/lib/format.ts`, zero floating-point arithmetic) labeled `"Estimated"`. Bookings (`POST /api/bookings/`) and POS sales (`POST /api/pos/sales/`) transmit only `event_id` and `{ ticket_type_id, quantity }`—never totals or unit prices. Availability, fees, organizer balances, and scan results are always read from the backend.
+- **Role Guards vs. Backend Enforcement:** `ProtectedRoute` and `RoleRoute` (`frontend/src/App.tsx`) control client navigation (`403 — Access Forbidden` on role mismatch); Django enforces all object-level and role permissions server-side.
+- **Token Storage Trade-Off:** JWT `access` and `refresh` tokens are stored in `localStorage` (`tickethub_access_token`, `tickethub_refresh_token`) so sessions survive page reloads across routes/tabs. Trade-off: `localStorage` is readable by injected scripts if an XSS vulnerability occurred, so no user passwords or secrets are ever logged, and `logout` blacklists the refresh token via `POST /api/auth/logout/`.
+- **Build-Time Environment (`VITE_API_URL`):** Vite bakes `VITE_API_URL` (default `http://localhost:8000/api`) into the Nginx static bundle at image build time (`docker-compose.yml` build arg), because the browser communicates directly with the host-mapped backend port.
+
+### Requirement & Route Audit Matrix (PDF Sections 2–6)
+
+| Requirement / Screen | Route(s) | Implementation File |
+|---|---|---|
+| Public Event Discovery & Search | `/events`, `/events/:id` | `frontend/src/pages/public/{EventsListPage,EventDetailPage}.tsx` |
+| Auth, Registration & Profile (incl. Organizer Profile) | `/login`, `/register`, `/register-organizer`, `/profile` | `frontend/src/pages/auth/*.tsx` |
+| Online Booking, Simulated Payment, QR & PDF Tickets | `/attendee/dashboard`, `/attendee/bookings`, `/attendee/bookings/:id`, `/attendee/tickets` | `frontend/src/pages/attendee/*.tsx`, `frontend/src/components/tickets/TicketCard.tsx` |
+| Organizer Dashboard & Approval Status Gate | `/organizer/dashboard` | `frontend/src/pages/organizer/OrganizerDashboardPage.tsx` |
+| Organizer Events, Tiers, Publish/Cancel, Stats & Attendance | `/organizer/events`, `/organizer/events/:id` | `frontend/src/pages/organizer/{OrganizerEventsPage,OrganizerEventManagePage}.tsx` |
+| Organizer POS & Scanner Staff Assignment | `/organizer/pos-accounts`, `/organizer/scanner-accounts` | `frontend/src/pages/organizer/OrganizerStaffPage.tsx` |
+| Organizer Balance, Payout Accounts, Payouts & Ledger | `/organizer/payouts` | `frontend/src/pages/organizer/OrganizerPayoutsPage.tsx` |
+| Point of Sale (POS) Terminal & Sales History | `/pos/dashboard`, `/pos/sell`, `/pos/sales` | `frontend/src/pages/pos/*.tsx` |
+| Gate Ticket Validation & Attendance Log | `/scanner/dashboard`, `/scanner/validate`, `/scanner/attendance` | `frontend/src/pages/scanner/*.tsx` |
+| Admin Dashboard, Organizers, Users, Events, Payouts, Ledger, Fee | `/admin/dashboard`, `/admin/organizers`, `/admin/users`, `/admin/events`, `/admin/payouts`, `/admin/transactions`, `/admin/settings` | `frontend/src/pages/admin/*.tsx` |
+| Frontend Vitest Requirements (6 PDF Areas + Guards) | `npm --prefix frontend test` / `docker build --target test` | `frontend/src/test/{apiClient.test.ts,bookingFlow.test.tsx,posAndScanner.test.tsx,organizerPayouts.test.tsx,adminAndGuards.test.tsx}` |
+
+---
+
 ## Assumptions, Incomplete Features & Known Limitations
 
 - **Simulated Payments Only:** Online payments are simulated via `POST /api/payments/{id}/simulate/`; no external payment gateway (Stripe, Chapa, Telebirr, etc.) or bank transfer API is integrated.

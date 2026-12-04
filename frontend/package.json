@@ -6,9 +6,11 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "preview": "vite preview --host 0.0.0.0 --port 5173",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:run": "vitest run"
   },
   "dependencies": {
     "react": "^18.3.1",
