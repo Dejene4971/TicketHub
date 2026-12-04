@@ -8,6 +8,10 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
+from rest_framework.exceptions import AuthenticationFailed
+from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
+from rest_framework_simplejwt.serializers import TokenRefreshSerializer
+from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.accounts.models import OrganizerProfile, User
 
@@ -231,3 +235,17 @@ class AdminUserUpdateSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
         fields = ("is_active",)
+
+
+class ActiveUserTokenRefreshSerializer(TokenRefreshSerializer):
+    """Rejects token refreshes if the underlying user account has been deactivated."""
+
+    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
+        try:
+            refresh = RefreshToken(attrs["refresh"])
+        except TokenError as exc:
+            raise InvalidToken(str(exc)) from exc
+        user_id = refresh.get("user_id")
+        if not User.objects.filter(pk=user_id, is_active=True).exists():
+            raise AuthenticationFailed("User account is inactive.")
+        return super().validate(attrs)

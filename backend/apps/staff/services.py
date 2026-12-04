@@ -154,15 +154,20 @@ def set_staff_event_assignments(
 
 
 def get_active_pos_account(user: User) -> POSAccount:
-    """Return the active POSAccount for the user or raise 403."""
+    """Return the active POSAccount for an approved, active organizer or raise 403."""
     pos_account = (
-        POSAccount.objects.select_related("organizer")
+        POSAccount.objects.select_related("organizer", "organizer__user")
         .filter(user=user)
         .first()
     )
-    if pos_account is None or not pos_account.is_active:
+    if (
+        pos_account is None
+        or not pos_account.is_active
+        or pos_account.organizer.status != OrganizerProfile.Status.APPROVED
+        or not pos_account.organizer.user.is_active
+    ):
         raise PermissionDeniedDomainError(
-            "POS account is inactive or unconfigured.",
+            "POS account is inactive or organizer is not approved.",
             code="POS_ACCOUNT_INACTIVE",
         )
     return pos_account
@@ -207,7 +212,12 @@ def create_pos_sale(
             code="POS_NOT_ASSIGNED",
         )
 
-    event = Event.objects.select_related("organizer").filter(pk=event_id).first()
+    event = (
+        Event.objects.select_for_update(of=("self",))
+        .select_related("organizer")
+        .filter(pk=event_id)
+        .first()
+    )
     if event is None:
         raise NotFoundDomainError("Event not found.")
 

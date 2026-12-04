@@ -12,7 +12,7 @@ from reportlab.lib.units import mm
 from reportlab.lib.utils import ImageReader
 from reportlab.pdfgen import canvas
 
-from apps.accounts.models import User
+from apps.accounts.models import OrganizerProfile, User
 from apps.bookings.models import Booking, BookingItem
 from apps.common.exceptions import NotFoundDomainError, PermissionDeniedDomainError
 from apps.events.models import Event
@@ -194,15 +194,20 @@ def _serialize_checkin_info(check_in: CheckIn | None) -> dict[str, Any] | None:
 
 
 def get_active_scanner_account(user: User) -> ScannerAccount:
-    """Return the active ScannerAccount for the user or raise 403."""
+    """Return the active ScannerAccount for an approved, active organizer or raise 403."""
     scanner_account = (
-        ScannerAccount.objects.select_related("organizer")
+        ScannerAccount.objects.select_related("organizer", "organizer__user")
         .filter(user=user)
         .first()
     )
-    if scanner_account is None or not scanner_account.is_active:
+    if (
+        scanner_account is None
+        or not scanner_account.is_active
+        or scanner_account.organizer.status != OrganizerProfile.Status.APPROVED
+        or not scanner_account.organizer.user.is_active
+    ):
         raise PermissionDeniedDomainError(
-            "Scanner account is inactive or unconfigured.",
+            "Scanner account is inactive or organizer is not approved.",
             code="SCANNER_ACCOUNT_INACTIVE",
         )
     return scanner_account
@@ -226,13 +231,20 @@ def validate_and_checkin_ticket(
     """
     identifier = ticket_identifier.strip()
     scanner_account = (
-        ScannerAccount.objects.filter(user=scanner_user).first()
+        ScannerAccount.objects.select_related("organizer", "organizer__user")
+        .filter(user=scanner_user)
+        .first()
     )
-    if scanner_account is None or not scanner_account.is_active:
+    if (
+        scanner_account is None
+        or not scanner_account.is_active
+        or scanner_account.organizer.status != OrganizerProfile.Status.APPROVED
+        or not scanner_account.organizer.user.is_active
+    ):
         return (
             403,
             "NOT_ASSIGNED",
-            "Scanner account is inactive or unconfigured.",
+            "Scanner account is inactive or organizer is not approved.",
             None,
             None,
         )

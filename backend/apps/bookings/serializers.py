@@ -20,7 +20,7 @@ class BookingCreateSerializer(serializers.Serializer):
     """Input payload for creating an online booking. Client prices/totals are ignored."""
 
     event_id = serializers.IntegerField(min_value=1)
-    items = BookingItemInputSerializer(many=True, allow_empty=False)
+    items = BookingItemInputSerializer(many=True, allow_empty=False, max_length=50)
 
 
 class BookingItemSerializer(serializers.ModelSerializer):

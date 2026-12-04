@@ -311,7 +311,7 @@ def update_ticket_type(
 ) -> TicketType:
     """Update a ticket type owned by the organizer without altering historical sales."""
     ticket_type = (
-        TicketType.objects.select_for_update()
+        TicketType.objects.select_for_update(of=("self",))
         .select_related("event")
         .filter(pk=ticket_type_id, event_id=event_id, event__organizer=organizer)
         .first()
@@ -369,7 +369,7 @@ def delete_ticket_type(
 ) -> None:
     """Delete a ticket type only if no tickets have been sold."""
     ticket_type = (
-        TicketType.objects.select_for_update()
+        TicketType.objects.select_for_update(of=("self",))
         .select_related("event")
         .filter(pk=ticket_type_id, event_id=event_id, event__organizer=organizer)
         .first()

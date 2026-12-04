@@ -6,7 +6,6 @@ from django.db.models import QuerySet
 from django_filters.rest_framework import DjangoFilterBackend
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import filters, generics, status
-from rest_framework.permissions import BasePermission
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -29,29 +28,18 @@ from apps.bookings.services import (
     simulate_payment,
 )
 from apps.common.exceptions import NotFoundDomainError
-from apps.common.permissions import IsApprovedOrganizer, IsAttendee
+from apps.common.permissions import (
+    IsApprovedOrganizer,
+    IsAttendee,
+    RolesOrApprovedOrganizerPermission,
+)
 
 
-class CanAccessBookings(BasePermission):
+class CanAccessBookings(RolesOrApprovedOrganizerPermission):
     """Allows ADMIN, ATTENDEE, or APPROVED ORGANIZER for reading bookings."""
 
-    code = "FORBIDDEN"
+    allowed_roles = (User.Role.ADMIN, User.Role.ATTENDEE)
     message = "You do not have permission to access bookings."
-
-    def has_permission(self, request: Request, view: APIView) -> bool:
-        user = request.user
-        if not (user and user.is_authenticated and user.is_active):
-            return False
-        if user.role in (User.Role.ADMIN, User.Role.ATTENDEE):
-            return True
-        if user.role == User.Role.ORGANIZER:
-            org_perm = IsApprovedOrganizer()
-            if org_perm.has_permission(request, view):
-                return True
-            self.code = org_perm.code
-            self.message = org_perm.message
-            return False
-        return False
 
 
 class BookingListCreateView(generics.ListCreateAPIView):

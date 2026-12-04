@@ -6,7 +6,6 @@ from django.db.models import QuerySet
 from django_filters.rest_framework import DjangoFilterBackend
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import filters, generics, status
-from rest_framework.permissions import BasePermission
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -14,7 +13,11 @@ from rest_framework.views import APIView
 from apps.accounts.models import User
 from apps.bookings.models import Booking
 from apps.common.exceptions import NotFoundDomainError
-from apps.common.permissions import IsApprovedOrganizer, IsPOS
+from apps.common.permissions import (
+    IsApprovedOrganizer,
+    IsPOS,
+    RolesOrApprovedOrganizerPermission,
+)
 from apps.events.models import Event
 from apps.staff.models import (
     POSAccount,
@@ -266,26 +269,11 @@ class OrganizerEventStatsView(APIView):
         return Response(stats, status=status.HTTP_200_OK)
 
 
-class CanAccessPOSSales(BasePermission):
+class CanAccessPOSSales(RolesOrApprovedOrganizerPermission):
     """Allows ADMIN, POS, or APPROVED ORGANIZER on GET /api/pos/sales/."""
 
-    code = "FORBIDDEN"
+    allowed_roles = (User.Role.ADMIN, User.Role.POS)
     message = "You do not have permission to view POS sales."
-
-    def has_permission(self, request: Request, view: APIView) -> bool:
-        user = request.user
-        if not (user and user.is_authenticated and user.is_active):
-            return False
-        if user.role in (User.Role.ADMIN, User.Role.POS):
-            return True
-        if user.role == User.Role.ORGANIZER:
-            org_perm = IsApprovedOrganizer()
-            if org_perm.has_permission(request, view):
-                return True
-            self.code = org_perm.code
-            self.message = org_perm.message
-            return False
-        return False
 
 
 class POSEventListView(generics.ListAPIView):

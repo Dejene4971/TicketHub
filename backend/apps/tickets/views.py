@@ -8,14 +8,13 @@ from django_filters.rest_framework import DjangoFilterBackend
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import filters, generics, status
-from rest_framework.permissions import BasePermission
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.models import User
 from apps.common.exceptions import NotFoundDomainError
-from apps.common.permissions import IsApprovedOrganizer, IsScanner
+from apps.common.permissions import IsScanner, RolesOrApprovedOrganizerPermission
 from apps.events.models import Event
 from apps.tickets.filters import TicketFilter
 from apps.tickets.models import Ticket
@@ -37,26 +36,11 @@ from apps.tickets.services import (
 )
 
 
-class CanAccessTicketList(BasePermission):
+class CanAccessTicketList(RolesOrApprovedOrganizerPermission):
     """Allows ADMIN, ATTENDEE, POS, or APPROVED ORGANIZER (blocks SCANNER)."""
 
-    code = "FORBIDDEN"
+    allowed_roles = (User.Role.ADMIN, User.Role.ATTENDEE, User.Role.POS)
     message = "You do not have permission to access tickets."
-
-    def has_permission(self, request: Request, view: APIView) -> bool:
-        user = request.user
-        if not (user and user.is_authenticated and user.is_active):
-            return False
-        if user.role in (User.Role.ADMIN, User.Role.ATTENDEE, User.Role.POS):
-            return True
-        if user.role == User.Role.ORGANIZER:
-            org_perm = IsApprovedOrganizer()
-            if org_perm.has_permission(request, view):
-                return True
-            self.code = org_perm.code
-            self.message = org_perm.message
-            return False
-        return False
 
 
 class TicketListView(generics.ListAPIView):
@@ -212,26 +196,11 @@ class ScannerEventListView(generics.ListAPIView):
         return super().get(request, *args, **kwargs)
 
 
-class CanAccessAttendance(BasePermission):
+class CanAccessAttendance(RolesOrApprovedOrganizerPermission):
     """Allows ADMIN, SCANNER, or APPROVED ORGANIZER to view attendance."""
 
-    code = "FORBIDDEN"
+    allowed_roles = (User.Role.ADMIN, User.Role.SCANNER)
     message = "You do not have permission to view attendance."
-
-    def has_permission(self, request: Request, view: APIView) -> bool:
-        user = request.user
-        if not (user and user.is_authenticated and user.is_active):
-            return False
-        if user.role in (User.Role.ADMIN, User.Role.SCANNER):
-            return True
-        if user.role == User.Role.ORGANIZER:
-            org_perm = IsApprovedOrganizer()
-            if org_perm.has_permission(request, view):
-                return True
-            self.code = org_perm.code
-            self.message = org_perm.message
-            return False
-        return False
 
 
 class EventAttendanceView(APIView):

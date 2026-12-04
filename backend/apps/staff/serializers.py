@@ -115,7 +115,7 @@ class POSSaleCreateSerializer(serializers.Serializer):
     """Input payload for recording a POS cash sale."""
 
     event_id = serializers.IntegerField(min_value=1)
-    items = BookingItemInputSerializer(many=True, allow_empty=False)
+    items = BookingItemInputSerializer(many=True, allow_empty=False, max_length=50)
 
 
 class POSSaleSerializer(BookingDetailSerializer):

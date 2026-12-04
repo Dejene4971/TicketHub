@@ -157,7 +157,7 @@ def create_booking(
     items: list[dict[str, int]],
 ) -> Booking:
     """Create a PENDING online booking after reserving ticket inventory atomically."""
-    event = Event.objects.filter(pk=event_id).first()
+    event = Event.objects.select_for_update(of=("self",)).filter(pk=event_id).first()
     if event is None:
         raise NotFoundDomainError("Event not found.")
 
@@ -287,7 +287,8 @@ def simulate_payment(
 
     now = timezone.now()
     if result == "success":
-        if booking.event.status == Event.Status.CANCELLED:
+        event = Event.objects.select_for_update(of=("self",)).get(pk=booking.event_id)
+        if event.status == Event.Status.CANCELLED:
             raise ConflictError(
                 "Cannot complete payment for a cancelled event.",
                 code="EVENT_CANCELLED",

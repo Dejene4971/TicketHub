@@ -13,6 +13,7 @@ from rest_framework_simplejwt.views import TokenRefreshView
 
 from apps.accounts.models import OrganizerProfile, User
 from apps.accounts.serializers import (
+    ActiveUserTokenRefreshSerializer,
     AdminOrganizerRejectSerializer,
     AdminUserListSerializer,
     AdminUserUpdateSerializer,
@@ -144,7 +145,10 @@ class LogoutView(APIView):
     def post(self, request: Request) -> Response:
         serializer = LogoutSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        logout_user(refresh_token=serializer.validated_data["refresh"])
+        logout_user(
+            refresh_token=serializer.validated_data["refresh"],
+            user=request.user,
+        )
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
@@ -152,6 +156,7 @@ class CustomTokenRefreshView(TokenRefreshView):
     """Refresh an expired access token using a valid refresh token."""
 
     permission_classes = [AllowAny]
+    serializer_class = ActiveUserTokenRefreshSerializer
 
     @extend_schema(
         tags=["Authentication"],

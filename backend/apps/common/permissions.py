@@ -90,6 +90,33 @@ class IsAdminOrApprovedOrganizer(BasePermission):
         return False
 
 
+class RolesOrApprovedOrganizerPermission(BasePermission):
+    """
+    Reusable permission allowing specific roles plus APPROVED ORGANIZERs.
+
+    Unapproved organizers receive 403 ORGANIZER_NOT_APPROVED.
+    """
+
+    allowed_roles: tuple[str, ...] = ()
+    code = "FORBIDDEN"
+    message = "You do not have permission to perform this action."
+
+    def has_permission(self, request: Request, view: APIView) -> bool:
+        user = request.user
+        if not (user and user.is_authenticated and user.is_active):
+            return False
+        if getattr(user, "role", None) in self.allowed_roles:
+            return True
+        if getattr(user, "role", None) == "ORGANIZER":
+            org_perm = IsApprovedOrganizer()
+            if org_perm.has_permission(request, view):
+                return True
+            self.code = org_perm.code
+            self.message = org_perm.message
+            return False
+        return False
+
+
 class IsObjectOwnerOrAdmin(BasePermission):
     """
     Reusable object-level permission verifying ownership or ADMIN role.

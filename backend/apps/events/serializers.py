@@ -6,6 +6,7 @@ from typing import Any
 from django.conf import settings
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema_field
+from PIL import Image, UnidentifiedImageError
 from rest_framework import serializers
 
 from apps.events.models import Event, TicketType
@@ -154,5 +155,19 @@ class EventWriteSerializer(serializers.ModelSerializer):
         if content_type and content_type not in allowed:
             raise serializers.ValidationError(
                 "Unsupported image format. Allowed types: JPEG, PNG, WEBP."
+            )
+        allowed_formats = getattr(
+            settings, "ALLOWED_IMAGE_FORMATS", {"JPEG", "PNG", "WEBP"}
+        )
+        try:
+            value.seek(0)
+            with Image.open(value) as img:
+                img_format = img.format
+            value.seek(0)
+        except (UnidentifiedImageError, OSError) as exc:
+            raise serializers.ValidationError("Invalid image file.") from exc
+        if img_format not in allowed_formats:
+            raise serializers.ValidationError(
+                "Unsupported image format. Allowed formats: JPEG, PNG, WEBP."
             )
         return value

@@ -45,6 +45,12 @@ class TicketValidateRequestSerializer(serializers.Serializer):
     ticket_identifier = serializers.CharField(max_length=128)
     event_id = serializers.IntegerField(min_value=1, required=False, allow_null=True)
 
+    def validate_ticket_identifier(self, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise serializers.ValidationError("Ticket identifier cannot be blank.")
+        return cleaned
+
 
 class TicketScanInfoSerializer(serializers.Serializer):
     """Non-financial ticket metadata returned on scan validation."""

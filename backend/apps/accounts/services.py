@@ -91,10 +91,15 @@ def authenticate_user(*, email: str, password: str) -> tuple[User, str, str]:
     return user, str(refresh.access_token), str(refresh)
 
 
-def logout_user(*, refresh_token: str) -> None:
-    """Blacklist the supplied JWT refresh token."""
+def logout_user(*, refresh_token: str, user: User | None = None) -> None:
+    """Blacklist the supplied JWT refresh token after verifying token ownership."""
     try:
         token = RefreshToken(refresh_token)
+        if user is not None and str(token.get("user_id")) != str(user.pk):
+            raise ValidationDomainError(
+                "Refresh token does not belong to the authenticated user.",
+                code="INVALID_TOKEN",
+            )
         token.blacklist()
     except TokenError as exc:
         raise ValidationDomainError(
@@ -209,4 +214,13 @@ def set_user_active_status(
         )
     target_user.is_active = is_active
     target_user.save(update_fields=["is_active"])
+
+    # Keep linked POS/Scanner staff profile active status in sync
+    if target_user.role == User.Role.POS and hasattr(target_user, "pos_account"):
+        target_user.pos_account.is_active = is_active
+        target_user.pos_account.save(update_fields=["is_active", "updated_at"])
+    elif target_user.role == User.Role.SCANNER and hasattr(target_user, "scanner_account"):
+        target_user.scanner_account.is_active = is_active
+        target_user.scanner_account.save(update_fields=["is_active", "updated_at"])
+
     return target_user
