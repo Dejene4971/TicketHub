@@ -27,6 +27,7 @@ backend/staticfiles/
 # Node / Frontend
 frontend/node_modules/
 frontend/dist/
+frontend/*.tsbuildinfo
 
 # IDE & OS
 .vscode/
