@@ -21,6 +21,7 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile
+      target: test
     restart: unless-stopped
     env_file:
       - .env

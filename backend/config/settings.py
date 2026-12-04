@@ -149,6 +149,7 @@ REST_FRAMEWORK = {
     "DEFAULT_THROTTLE_RATES": {
         "auth_login": env("THROTTLE_AUTH_LOGIN", default="10/minute"),
         "auth_register": env("THROTTLE_AUTH_REGISTER", default="5/minute"),
+        "booking_create": env("THROTTLE_BOOKING_CREATE", default="30/minute"),
     },
 }
 
@@ -173,6 +174,13 @@ SPECTACULAR_SETTINGS = {
     "VERSION": "1.0.0",
     "SERVE_INCLUDE_SCHEMA": False,
     "COMPONENT_SPLIT_REQUEST": True,
+    "ENUM_NAME_OVERRIDES": {
+        "ApprovalStatusEnum": "apps.accounts.models.OrganizerProfile.Status",
+        "EventStatusEnum": "apps.events.models.Event.Status",
+        "BookingStatusEnum": "apps.bookings.models.Booking.Status",
+        "PaymentStatusEnum": "apps.bookings.models.Payment.Status",
+        "TicketStatusEnum": "apps.tickets.models.Ticket.Status",
+    },
     "TAGS": [
         {"name": "System", "description": "Service health and diagnostics"},
         {"name": "Authentication", "description": "Registration, JWT login, refresh, and logout"},
@@ -213,13 +221,20 @@ MAX_IMAGE_UPLOAD_SIZE_BYTES = 5 * 1024 * 1024  # 5 MB
 ALLOWED_IMAGE_CONTENT_TYPES = {"image/jpeg", "image/png", "image/webp"}
 ALLOWED_IMAGE_FORMATS = {"JPEG", "PNG", "WEBP"}
 
-# Security hardening headers
+# Security hardening headers (TLS flags toggle via USE_HTTPS in production)
+USE_HTTPS = env.bool("USE_HTTPS", default=False)
 SECURE_CONTENT_TYPE_NOSNIFF = True
 X_FRAME_OPTIONS = "DENY"
 SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
 SESSION_COOKIE_HTTPONLY = True
 CSRF_COOKIE_HTTPONLY = True
-SECURE_SSL_REDIRECT = env.bool("SECURE_SSL_REDIRECT", default=False)
+SESSION_COOKIE_SECURE = USE_HTTPS
+CSRF_COOKIE_SECURE = USE_HTTPS
+SECURE_SSL_REDIRECT = env.bool("SECURE_SSL_REDIRECT", default=USE_HTTPS)
+if USE_HTTPS:
+    SECURE_HSTS_SECONDS = env.int("SECURE_HSTS_SECONDS", default=31536000)
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+    SECURE_HSTS_PRELOAD = True
 
 # Logging
 LOGGING = {

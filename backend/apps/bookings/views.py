@@ -27,6 +27,7 @@ from apps.bookings.services import (
     initiate_payment,
     simulate_payment,
 )
+from apps.bookings.throttles import BookingCreateRateThrottle
 from apps.common.exceptions import NotFoundDomainError
 from apps.common.permissions import (
     IsApprovedOrganizer,
@@ -58,6 +59,11 @@ class BookingListCreateView(generics.ListCreateAPIView):
         if self.request.method == "POST":
             return [IsAttendee()]
         return [CanAccessBookings()]
+
+    def get_throttles(self) -> list[Any]:
+        if self.request.method == "POST":
+            return [BookingCreateRateThrottle()]
+        return []
 
     def get_serializer_class(self) -> type[Any]:
         if self.request.method == "POST":

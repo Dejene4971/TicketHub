@@ -412,6 +412,8 @@ Seeded by `python manage.py seed_demo_data` (password for **all** demo accounts:
 - **Event Cancellation Behavior:** Cancelling an event prevents new bookings/POS sales and causes ticket validation to reject scans with `409 EVENT_CANCELLED`. Existing tickets and financial ledger rows remain preserved; automated refunds are out of scope.
 - **Out-of-Scope Resource Responses:** Per security scoping rules, accessing another user's or organizer's resource returns `404 Not Found` (preventing ID enumeration), whereas role or organizer-approval violations return `403 Forbidden`.
 - **Manual QR Token / Ticket Number Entry:** The Scanner web UI accepts manual entry or USB/keyboard-wedge barcode input (`ticket_identifier`); native browser webcam QR scanning is out of scope per Section 9.
+- **Production Hardening Overlay & HTTPS Flags:** Local `docker-compose.yml` publishes Postgres port `5432`, enables `DEBUG=True`, and targets the `test` backend image stage (which includes `requirements-dev.txt`). For production deployment behind TLS, use `docker compose -f docker-compose.yml -f docker-compose.prod.yml up --build -d` (which isolates PostgreSQL on an internal Docker network, drops host `5432`, omits source bind mounts, uses the lean `runtime` image without test dependencies) with `USE_HTTPS=True` and `DEBUG=False` in `.env`.
+- **`react-router-dom@^6.28.0` Advisory Triage (`npm audit --omit=dev`):** `npm audit` reports open-redirect/SSR/ReDoS advisories in `react-router` 6.x whose automated fix requires breaking upgrade to `v7`. As a client-side SPA without SSR hydration using strictly static internal route literals in `<Link>` and `navigate()`, these advisories are mitigated by architecture and accepted for assessment stability.
 
 ---
 

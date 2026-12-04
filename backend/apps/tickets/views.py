@@ -186,6 +186,8 @@ class ScannerEventListView(generics.ListAPIView):
     serializer_class = ScannerEventSerializer
 
     def get_queryset(self) -> QuerySet[Event]:
+        if getattr(self, "swagger_fake_view", False):
+            return Event.objects.none()
         return get_scanner_assigned_events_queryset(self.request.user)
 
     @extend_schema(

@@ -150,7 +150,9 @@ export function OrganizerEventManagePage() {
     setSuccessMsg("");
     try {
       await apiRequest(`/events/${id}/cancel/`, { method: "POST" });
-      setSuccessMsg("Event has been cancelled and remaining valid tickets voided.");
+      setSuccessMsg(
+        "Event cancelled. New sales are blocked and gate scans will reject with EVENT_CANCELLED.",
+      );
       await loadAll();
     } catch (err) {
       setError(extractFieldErrors(err));

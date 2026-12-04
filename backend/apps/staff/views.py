@@ -65,6 +65,8 @@ class _BaseStaffAccountListCreateView(generics.ListCreateAPIView):
         return StaffAccountSerializer
 
     def get_queryset(self) -> QuerySet[Any]:
+        if getattr(self, "swagger_fake_view", False):
+            return self.account_model.objects.none()
         return (
             self.account_model.objects.select_related("user", "organizer")
             .prefetch_related("assignments__event")
@@ -283,6 +285,8 @@ class POSEventListView(generics.ListAPIView):
     serializer_class = POSEventSerializer
 
     def get_queryset(self) -> QuerySet[Event]:
+        if getattr(self, "swagger_fake_view", False):
+            return Event.objects.none()
         return get_pos_assigned_events_queryset(self.request.user)
 
     @extend_schema(

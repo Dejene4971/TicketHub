@@ -117,6 +117,8 @@ class OrganizerEventListView(generics.ListAPIView):
     ordering = ["-created_at"]
 
     def get_queryset(self) -> QuerySet[Event]:
+        if getattr(self, "swagger_fake_view", False):
+            return Event.objects.none()
         return annotate_event_availability(
             Event.objects.select_related("organizer__user").filter(
                 organizer=self.request.user.organizer_profile

@@ -1,0 +1,33 @@
+# Production overlay: removes host DB port publishing, removes source bind mount,
+# uses lean runtime backend image (without test packages), and isolates PostgreSQL.
+# Usage: docker compose -f docker-compose.yml -f docker-compose.prod.yml up --build -d
+
+services:
+  db:
+    ports: !reset []
+    networks:
+      - backend_internal
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      target: runtime
+    volumes: !reset
+      - media_data:/app/media
+      - static_data:/app/staticfiles
+    environment:
+      DEBUG: "False"
+    networks:
+      - backend_internal
+      - public_edge
+
+  frontend:
+    networks:
+      - public_edge
+
+networks:
+  backend_internal:
+    internal: true
+  public_edge:
+    driver: bridge

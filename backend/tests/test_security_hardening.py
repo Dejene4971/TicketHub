@@ -7,11 +7,13 @@ import io
 
 from PIL import Image
 import pytest
+from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.accounts.models import OrganizerProfile, User
+from apps.bookings.throttles import BookingCreateRateThrottle
 from apps.events.models import Event, TicketType
 from apps.staff.models import POSAccount, POSAssignment, ScannerAccount, ScannerAssignment
 from tests.conftest import TEST_PASSWORD
@@ -183,6 +185,8 @@ class TestSecurityHardening:
             "/api/events/", {**base_payload, "image": png_file}, format="multipart"
         )
         assert ok_res.status_code == 201
+        image_url = ok_res.json()["image"]
+        assert image_url and "cover.png" not in image_url
 
     def test_blank_ticket_identifier_and_security_headers_and_staff_sync(
         self,
@@ -218,3 +222,44 @@ class TestSecurityHardening:
         assert patch_res.status_code == 200
         pos_acc.refresh_from_db()
         assert pos_acc.is_active is False
+
+    def test_booking_creation_rate_throttle_blocks_burst_inventory_hold(
+        self,
+        make_auth_client: Callable[[User], APIClient],
+        approved_organizer: User,
+        attendee_user: User,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        cache.clear()
+        now = timezone.now()
+        event = Event.objects.create(
+            organizer=approved_organizer.organizer_profile,
+            title="Throttle Event",
+            description="Test",
+            category=Event.Category.CONCERT,
+            venue="Hall",
+            starts_at=now + timedelta(days=2),
+            ends_at=now + timedelta(days=2, hours=3),
+            status=Event.Status.PUBLISHED,
+        )
+        tt = TicketType.objects.create(
+            event=event,
+            name="Regular",
+            price=Decimal("100.00"),
+            total_quantity=10,
+            sale_start=now - timedelta(hours=1),
+            sale_end=now + timedelta(days=1),
+            max_per_purchase=5,
+        )
+
+        monkeypatch.setattr(BookingCreateRateThrottle, "get_rate", lambda self: "1/minute")
+        att_client = make_auth_client(attendee_user)
+        payload = {"event_id": event.id, "items": [{"ticket_type_id": tt.id, "quantity": 1}]}
+
+        first = att_client.post("/api/bookings/", payload, format="json")
+        assert first.status_code == 201
+
+        second = att_client.post("/api/bookings/", payload, format="json")
+        assert second.status_code == 429
+        assert second.json()["error"]["code"] == "THROTTLED"
+        cache.clear()

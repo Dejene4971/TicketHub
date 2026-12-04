@@ -1,5 +1,7 @@
 """Event and TicketType models for TicketHub."""
 
+import os
+import uuid
 from decimal import Decimal
 
 from django.db import models
@@ -7,6 +9,13 @@ from django.db.models import F, Q
 from django.utils import timezone
 
 from apps.accounts.models import OrganizerProfile
+
+
+def _event_image_upload_path(_instance: "Event", filename: str) -> str:
+    ext = os.path.splitext(filename)[1].lower()
+    if ext not in {".jpg", ".jpeg", ".png", ".webp"}:
+        ext = ".png"
+    return f"events/{uuid.uuid4().hex}{ext}"
 
 
 class Event(models.Model):
@@ -39,7 +48,7 @@ class Event(models.Model):
     venue = models.CharField(max_length=255)
     starts_at = models.DateTimeField()
     ends_at = models.DateTimeField()
-    image = models.ImageField(upload_to="events/", null=True, blank=True)
+    image = models.ImageField(upload_to=_event_image_upload_path, null=True, blank=True)
     status = models.CharField(
         max_length=20,
         choices=Status.choices,

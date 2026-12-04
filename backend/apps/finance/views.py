@@ -69,6 +69,8 @@ class OrganizerPayoutAccountListCreateView(generics.ListCreateAPIView):
         return PayoutAccountSerializer
 
     def get_queryset(self) -> QuerySet[PayoutAccount]:
+        if getattr(self, "swagger_fake_view", False):
+            return PayoutAccount.objects.none()
         return PayoutAccount.objects.filter(organizer=self.request.user.organizer_profile)
 
     @extend_schema(
@@ -163,6 +165,8 @@ class OrganizerPayoutListCreateView(generics.ListCreateAPIView):
         return PayoutRequestSerializer
 
     def get_queryset(self) -> QuerySet[PayoutRequest]:
+        if getattr(self, "swagger_fake_view", False):
+            return PayoutRequest.objects.none()
         return PayoutRequest.objects.select_related(
             "organizer", "payout_account", "reviewed_by"
         ).filter(organizer=self.request.user.organizer_profile)
@@ -215,6 +219,8 @@ class OrganizerTransactionListView(generics.ListAPIView):
     ordering = ["-created_at", "-id"]
 
     def get_queryset(self) -> QuerySet[FinancialTransaction]:
+        if getattr(self, "swagger_fake_view", False):
+            return FinancialTransaction.objects.none()
         return FinancialTransaction.objects.select_related(
             "organizer", "booking", "event", "payout_request"
         ).filter(organizer=self.request.user.organizer_profile)
