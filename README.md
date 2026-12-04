@@ -1,6 +1,6 @@
 # TicketHub — Ticket Sales and Event Booking System
 
-A multi-role ticket sales, event booking, point-of-sale, QR check-in, and organizer payout platform built with **Django 5.1**, **Django REST Framework**, **PostgreSQL 16**, and **Docker Compose** (with a `frontend/` placeholder for the React + TypeScript client).
+A multi-role ticket sales, event booking, point-of-sale, QR check-in, and organizer payout platform built with **Django 5.1**, **Django REST Framework**, **PostgreSQL 16**, **React 18 + TypeScript + Tailwind CSS**, and **Docker Compose**.
 
 ---
 
@@ -22,14 +22,15 @@ A multi-role ticket sales, event booking, point-of-sale, QR check-in, and organi
 
 ## Technology Stack
 
-- **Language & Runtime:** Python 3.12
+- **Language & Runtime:** Python 3.12 (Backend), TypeScript 5.6 / Node 20 (Frontend)
 - **Backend Framework:** Django 5.1.4, Django REST Framework 3.15.2
+- **Frontend Stack:** React 18, React Router 6, Tailwind CSS 3, Vite 6 (Nginx in production)
 - **Authentication:** `djangorestframework-simplejwt` 5.4.0 (JWT Bearer + refresh rotation + token blacklist)
 - **Filtering & Docs:** `django-filter` 24.3, `drf-spectacular` 0.28.0 (OpenAPI 3 + Swagger UI)
 - **Database:** PostgreSQL 16 (`psycopg[binary]` 3.2.3)
 - **Media, QR & PDF:** `Pillow` 11.0.0, `qrcode` 8.0, `reportlab` 4.2.5
-- **Testing:** `pytest` 8.3.4, `pytest-django` 4.9.0, `pytest-cov` 6.0.0
-- **Infrastructure:** Docker, Docker Compose, Gunicorn 23.0.0
+- **Testing:** `pytest` 8.3.4, `pytest-django` 4.9.0, `pytest-cov` 6.0.0 (Backend); `vitest`, `@testing-library/react`, `@testing-library/user-event` (Frontend)
+- **Infrastructure:** Docker, Docker Compose, Gunicorn 23.0.0, Nginx 1.27
 
 ---
 
@@ -37,12 +38,21 @@ A multi-role ticket sales, event booking, point-of-sale, QR check-in, and organi
 
 ```text
 .
-├── docker-compose.yml              # PostgreSQL 16, Django backend, commented frontend service
+├── docker-compose.yml              # PostgreSQL 16, Django backend, React/Nginx frontend
 ├── .env.example                    # Environment variable template (no secrets committed)
 ├── .gitattributes                  # Forces LF line endings on *.sh for Linux containers
 ├── .gitignore
 ├── README.md
-├── frontend/                       # Placeholder for React + TypeScript + Tailwind CSS app
+├── frontend/                       # React 18 + strict TypeScript + Tailwind CSS client
+│   ├── Dockerfile                  # Multi-stage Node 20 build -> Nginx 1.27 (port 5173)
+│   ├── nginx.conf                  # SPA fallback routing & static asset caching
+│   ├── tailwind.config.ts          # Stitch design tokens (colors, spacing, fonts)
+│   └── src/
+│       ├── lib/                    # Fetch API client with JWT refresh & formatting
+│       ├── contexts/               # AuthContext + role routing
+│       ├── components/             # AppShell sidebar, TicketCard, UI primitives
+│       ├── pages/                  # Public, Attendee, Organizer, Admin, POS, Scanner
+│       └── test/                   # Vitest + React Testing Library automated suite
 └── backend/
     ├── Dockerfile                  # python:3.12-slim running as non-root appuser
     ├── entrypoint.sh               # DB wait loop -> migrate -> collectstatic -> gunicorn
@@ -242,7 +252,9 @@ docker compose exec backend python manage.py createsuperuser
 docker compose exec backend python manage.py seed_demo_data
 ```
 
-### 7. Run automated tests (against PostgreSQL)
+### 7. Run automated tests
+
+**Backend (against PostgreSQL):**
 ```bash
 docker compose run --rm backend pytest -q
 ```
@@ -251,12 +263,20 @@ With coverage report:
 docker compose run --rm backend pytest --cov=apps --cov-report=term-missing -q
 ```
 
-### 8. Access API documentation and services
+**Frontend (Vitest + TypeScript check):**
+```bash
+cd frontend
+npm test
+npm run lint
+npm run build
+```
+
+### 8. Access the application, API documentation, and services
+- **Frontend Web App:** `http://localhost:5173/`
 - **Health check:** `http://localhost:8000/api/health/`
 - **Swagger UI:** `http://localhost:8000/api/docs/`
 - **OpenAPI Schema:** `http://localhost:8000/api/schema/`
 - **Django Admin:** `http://localhost:8000/admin/`
-- **Frontend:** Placeholder directory at `frontend/` (commented service in `docker-compose.yml`, port `5173`, not yet implemented).
 
 ---
 
@@ -359,12 +379,11 @@ Seeded by `python manage.py seed_demo_data` (password for **all** demo accounts:
 
 ## Assumptions, Incomplete Features & Known Limitations
 
-- **Frontend Not Implemented Yet:** This repository currently delivers the complete backend API, PostgreSQL schema/migrations, automated test suite, and Docker backend/db setup. The `frontend/` folder is a placeholder and the `frontend` service in `docker-compose.yml` is commented out until the React + TypeScript + Tailwind CSS UI is added.
 - **Simulated Payments Only:** Online payments are simulated via `POST /api/payments/{id}/simulate/`; no external payment gateway (Stripe, Chapa, Telebirr, etc.) or bank transfer API is integrated.
 - **Pending Booking Reservation Expiry:** `POST /api/bookings/` reserves `TicketType.sold_quantity` immediately so concurrent buyers cannot oversell. Automatic background expiry is not scheduled (Celery/Redis is out of scope); instead, `python manage.py release_expired_bookings --minutes 30` is provided to release stale `PENDING` bookings.
 - **Event Cancellation Behavior:** Cancelling an event prevents new bookings/POS sales and causes ticket validation to reject scans with `409 EVENT_CANCELLED`. Existing tickets and financial ledger rows remain preserved; automated refunds are out of scope.
 - **Out-of-Scope Resource Responses:** Per security scoping rules, accessing another user's or organizer's resource returns `404 Not Found` (preventing ID enumeration), whereas role or organizer-approval violations return `403 Forbidden`.
-- **Docker Verification Pending Host Execution:** Because Docker was not installed in the build sandbox, `docker compose up --build`, live PostgreSQL migrations, and `pytest` execution inside Docker were not run during generation and must be verified on a Docker-enabled host.
+- **Manual QR Token / Ticket Number Entry:** The Scanner web UI accepts manual entry or USB/keyboard-wedge barcode input (`ticket_identifier`); native browser webcam QR scanning is out of scope per Section 9.
 
 ---
 
