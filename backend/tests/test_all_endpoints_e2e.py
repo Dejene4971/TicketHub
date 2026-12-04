@@ -1181,7 +1181,7 @@ def test_all_endpoints_with_valid_and_invalid_data(
     missing_valid = sorted(all_schema_ops - covered_valid)
     assert not missing_valid, f"Endpoints not tested with valid data: {missing_valid}"
 
-    # Schema/docs are open GET endpoints; test POST 405 on them as well for completeness
-    open_get_only = {("get", "/api/schema/"), ("get", "/api/docs/")}
+    # Health, schema, and docs are open GET-only endpoints (405 on POST is already verified)
+    open_get_only = {("get", "/api/health/"), ("get", "/api/schema/"), ("get", "/api/docs/")}
     missing_invalid = sorted((all_schema_ops - open_get_only) - covered_invalid)
     assert not missing_invalid, f"Endpoints not tested with invalid/unauth data: {missing_invalid}"
