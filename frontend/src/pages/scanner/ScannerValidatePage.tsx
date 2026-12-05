@@ -105,7 +105,7 @@ export function ScannerValidatePage() {
           Scan & Validate Ticket
         </h1>
         <p className="font-body text-body-md text-on-surface-variant mt-xs">
-          Enter or scan a ticket QR token or ticket number (`TKT-...`). Entry is strictly single-use.
+          Enter or scan a ticket QR token or ticket number (`TH-...`). Entry is strictly single-use.
         </p>
       </div>
 
@@ -128,6 +128,8 @@ export function ScannerValidatePage() {
                   Event Scope (optional — helps catch wrong-event tickets)
                 </span>
                 <select
+                  id="scanner-event-scope"
+                  name="event_id"
                   aria-label="Event scope"
                   value={selectedEventId}
                   onChange={(e) => setSelectedEventId(e.target.value)}
@@ -147,13 +149,16 @@ export function ScannerValidatePage() {
                   QR Token or Ticket Number
                 </span>
                 <input
+                  id="ticket-identifier"
+                  name="ticket_identifier"
                   ref={identifierInputRef}
                   type="text"
                   required
                   autoFocus
+                  autoComplete="off"
                   value={identifier}
                   onChange={(e) => setIdentifier(e.target.value)}
-                  placeholder="Paste QR token or enter TKT-..."
+                  placeholder="Paste QR token or enter TH-..."
                   className="min-h-touch-target px-md py-sm rounded border border-outline bg-background font-mono text-body-md"
                 />
               </label>

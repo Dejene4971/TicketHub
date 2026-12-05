@@ -290,7 +290,7 @@ describe("POS cash ticket sales & Scanner validation workflows", () => {
       </MemoryRouter>,
     );
 
-    const input = await screen.findByPlaceholderText(/Paste QR token or enter TKT/i);
+    const input = await screen.findByPlaceholderText(/Paste QR token or enter TH/i);
     await user.type(input, "TKT-POS-950");
     await user.click(screen.getByRole("button", { name: /Validate & Check In/i }));
 
@@ -337,7 +337,7 @@ describe("POS cash ticket sales & Scanner validation workflows", () => {
       </MemoryRouter>,
     );
 
-    const input = await screen.findByPlaceholderText(/Paste QR token or enter TKT/i);
+    const input = await screen.findByPlaceholderText(/Paste QR token or enter TH/i);
     await user.type(input, "TKT-OFFLINE-1");
     await user.click(screen.getByRole("button", { name: /Validate & Check In/i }));
 

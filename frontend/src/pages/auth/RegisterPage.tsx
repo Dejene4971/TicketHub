@@ -54,7 +54,10 @@ export function RegisterPage() {
           <label className="flex flex-col gap-xs">
             <span className="font-label text-label-md text-on-surface">Full name</span>
             <input
+              id="register-full-name"
+              name="full_name"
               type="text"
+              autoComplete="name"
               required
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
@@ -64,7 +67,10 @@ export function RegisterPage() {
           <label className="flex flex-col gap-xs">
             <span className="font-label text-label-md text-on-surface">Email</span>
             <input
+              id="register-email"
+              name="email"
               type="email"
+              autoComplete="email"
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -74,7 +80,10 @@ export function RegisterPage() {
           <label className="flex flex-col gap-xs">
             <span className="font-label text-label-md text-on-surface">Phone (optional)</span>
             <input
+              id="register-phone"
+              name="phone"
               type="tel"
+              autoComplete="tel"
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               className="w-full min-h-touch-target px-md py-sm rounded border border-outline-strong bg-surface text-body-lg text-on-surface"
@@ -83,7 +92,10 @@ export function RegisterPage() {
           <label className="flex flex-col gap-xs">
             <span className="font-label text-label-md text-on-surface">Password</span>
             <input
+              id="register-password"
+              name="password"
               type="password"
+              autoComplete="new-password"
               required
               minLength={8}
               value={password}

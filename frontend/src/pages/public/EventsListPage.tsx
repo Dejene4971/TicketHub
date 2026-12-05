@@ -279,6 +279,7 @@ export function EventsListPage() {
                     </div>
                   ) : (
                     <div
+                      aria-hidden="true"
                       className={`w-full aspect-video border-b border-outline flex flex-col items-center justify-center gap-xs ${tint.bgClass} ${tint.textClass}`}
                     >
                       <span

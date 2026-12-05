@@ -63,7 +63,10 @@ export function RegisterOrganizerPage() {
           <label className="flex flex-col gap-xs">
             <span className="font-label text-label-md text-on-surface">Organization name</span>
             <input
+              id="org-reg-name"
+              name="organization_name"
               type="text"
+              autoComplete="organization"
               required
               value={organizationName}
               onChange={(e) => setOrganizationName(e.target.value)}
@@ -73,7 +76,10 @@ export function RegisterOrganizerPage() {
           <label className="flex flex-col gap-xs">
             <span className="font-label text-label-md text-on-surface">Contact full name</span>
             <input
+              id="org-reg-full-name"
+              name="full_name"
               type="text"
+              autoComplete="name"
               required
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
@@ -84,7 +90,10 @@ export function RegisterOrganizerPage() {
             <label className="flex flex-col gap-xs">
               <span className="font-label text-label-md text-on-surface">Email</span>
               <input
+                id="org-reg-email"
+                name="email"
                 type="email"
+                autoComplete="email"
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
@@ -94,7 +103,10 @@ export function RegisterOrganizerPage() {
             <label className="flex flex-col gap-xs">
               <span className="font-label text-label-md text-on-surface">Phone</span>
               <input
+                id="org-reg-phone"
+                name="phone"
                 type="tel"
+                autoComplete="tel"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 className="w-full min-h-touch-target px-md py-sm rounded border border-outline-strong bg-surface text-body-lg text-on-surface"
@@ -104,6 +116,8 @@ export function RegisterOrganizerPage() {
           <label className="flex flex-col gap-xs">
             <span className="font-label text-label-md text-on-surface">Description</span>
             <textarea
+              id="org-reg-description"
+              name="description"
               rows={3}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
@@ -113,7 +127,10 @@ export function RegisterOrganizerPage() {
           <label className="flex flex-col gap-xs">
             <span className="font-label text-label-md text-on-surface">Password</span>
             <input
+              id="org-reg-password"
+              name="password"
               type="password"
+              autoComplete="new-password"
               required
               minLength={8}
               value={password}

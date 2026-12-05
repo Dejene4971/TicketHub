@@ -44,7 +44,10 @@ export function LoginPage() {
           <label className="flex flex-col gap-xs">
             <span className="font-label text-label-md text-on-surface">Email</span>
             <input
+              id="login-email"
+              name="email"
               type="email"
+              autoComplete="email"
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -55,7 +58,10 @@ export function LoginPage() {
           <label className="flex flex-col gap-xs">
             <span className="font-label text-label-md text-on-surface">Password</span>
             <input
+              id="login-password"
+              name="password"
               type="password"
+              autoComplete="current-password"
               required
               value={password}
               onChange={(e) => setPassword(e.target.value)}
